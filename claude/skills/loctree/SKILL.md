@@ -1,4 +1,9 @@
-# Loctree - Codebase Intelligence Skill
+---
+name: loctree
+description: Claude-specific loctree skill with PostToolUse hook augmentation for rg/grep results and explicit loct commands.
+---
+
+# Loctree - Codebase Intelligence Skill (Claude)
 
 Loctree provides AST-aware codebase understanding. Unlike text search (grep/ripgrep), loctree understands code structure: symbol definitions, exports, imports, dependencies, and dead code.
 

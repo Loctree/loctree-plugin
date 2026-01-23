@@ -143,7 +143,7 @@ Edit `~/.claude/settings.json` and add the PostToolUse hooks:
 
 ```bash
 mkdir -p ~/.claude/skills
-cp -r ~/loctree-plugin/skills/loctree ~/.claude/skills/
+cp -r ~/loctree-plugin/claude/skills/loctree ~/.claude/skills/
 ```
 
 ## Step 4: Initialize Your Project (Optional)

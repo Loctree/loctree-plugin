@@ -22,6 +22,19 @@ set -uo pipefail
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
 # ---------------------------------------------------------------------------
+# Mode + args
+# ---------------------------------------------------------------------------
+MODE="${LOCT_HOOK_MODE:-claude}"
+BASH_FILTER=0
+for arg in "$@"; do
+  case "$arg" in
+    --bash-filter) BASH_FILTER=1 ;;
+    --codex) MODE="codex" ;;
+    --claude) MODE="claude" ;;
+  esac
+done
+
+# ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
 command -v loct >/dev/null 2>&1 || exit 0
@@ -30,7 +43,11 @@ command -v jq   >/dev/null 2>&1 || exit 0
 # ---------------------------------------------------------------------------
 # Logging
 # ---------------------------------------------------------------------------
-LOG_FILE="${LOCT_HOOK_LOG_FILE:-$HOME/.claude/logs/loct-grep.log}"
+DEFAULT_LOG_DIR="$HOME/.claude/logs"
+if [[ "$MODE" == "codex" ]]; then
+  DEFAULT_LOG_DIR="$HOME/.codex/logs"
+fi
+LOG_FILE="${LOCT_HOOK_LOG_FILE:-$DEFAULT_LOG_DIR/loct-hook.log}"
 mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
 
 log_line() {
@@ -218,6 +235,53 @@ truncate_payload() {
   fi
 }
 
+emit_codex_output() {
+  # emit_codex_output <action> <repo> <system_message> <context>
+  local action="$1"
+  local repo="$2"
+  local sys_msg="$3"
+  local ctx="$4"
+
+  local report_dir
+  report_dir="${LOCT_HOOK_REPORT_DIR:-}"
+  if [[ -z "$report_dir" ]]; then
+    if [[ -n "${REPO_ROOT:-}" && -d "$REPO_ROOT" ]]; then
+      report_dir="$REPO_ROOT/.codex/reports"
+    else
+      report_dir="$HOME/.codex/reports"
+    fi
+  fi
+
+  mkdir -p "$report_dir" 2>/dev/null || true
+
+  local ts report_path
+  ts="$(date '+%Y%m%d_%H%M%S')"
+  report_path="$report_dir/loct-hook_${ts}.md"
+
+  {
+    echo "# LOCTREE Hook (codex)"
+    echo
+    echo "repo: $repo"
+    echo "action: $action"
+    echo "query: $PATTERN"
+    echo "path: $PATH_ARG"
+    echo "duration_ms: $LOCT_LAST_DURATION_MS"
+    echo
+    echo "## Summary"
+    echo "```"
+    printf '%s\n' "$sys_msg"
+    echo "```"
+    echo
+    echo "## Context"
+    echo "```"
+    printf '%s\n' "$ctx"
+    echo "```"
+  } >"$report_path"
+
+  printf '%s\n' "$ctx"
+  printf '\n[loctree] report saved: %s\n' "$report_path"
+}
+
 emit_hook_output() {
   # emit_hook_output <action> <payload>
   local action="$1"
@@ -256,6 +320,11 @@ query: ${PATTERN}
 path: ${PATH_ARG}
 
 ${payload}"
+
+  if [[ "$MODE" == "codex" ]]; then
+    emit_codex_output "$action" "$repo" "$sys_msg" "$ctx"
+    return 0
+  fi
 
   local sys_json ctx_json
   sys_json="$(printf '%s' "$sys_msg" | jq -Rs .)"
@@ -365,7 +434,7 @@ for p in parts:
   printf '%s\n%s\n' "$pattern" "$path"
 }
 
-if [[ "${1:-}" == "--bash-filter" ]]; then
+if [[ "$BASH_FILTER" -eq 1 ]]; then
   COMMAND="$(printf '%s' "$HOOK_INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null)"
   [[ -z "$COMMAND" ]] && exit 0
 
