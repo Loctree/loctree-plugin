@@ -221,6 +221,64 @@ extract_count() {
   printf '%s\n' "$text" | sed -nE "s/^=== ${label} \(([0-9]+)\) ===$/\1/p" | head -1
 }
 
+# Dedupe identical lines (keeps first occurrence)
+dedupe_lines() {
+  awk '!seen[$0]++'
+}
+
+# Extract Cross-Match section from loct find output (plain text)
+extract_cross_match() {
+  awk '
+    /^=== Cross-Match Files/ {p=1; print; next}
+    /^=== / {if (p) exit}
+    p {print}
+  '
+}
+
+# Detect if a term is a generic/noisy token
+is_stop_term() {
+  case "$1" in
+    path|paths|file|files|dir|dirs|data|model|models|config|configs|value|values|count|len|size)
+      return 0
+      ;;
+    id|ids|name|names|type|types|get|set|use|new|init|load|save|read|write|open|close)
+      return 0
+      ;;
+    add|remove|update|delete|create|make|temp|tmp|default|test|tests)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+# Symbol-ish heuristic: likely a code symbol, not a plain word
+is_symbolish() {
+  local t="$1"
+  [[ "$t" =~ [A-Z] ]] && return 0
+  [[ "$t" == *_* ]] && return 0
+  return 1
+}
+
+# Extract clean tokens from a regex-ish pattern
+extract_terms() {
+  printf '%s' "$1" | tr -cs 'a-zA-Z0-9_' ' ' | tr ' ' '\n' | grep -E '^[a-zA-Z_][a-zA-Z0-9_]{2,}$'
+}
+
+# Join terms with | (preserve order, unique by case-insensitive key)
+join_unique_terms() {
+  awk '
+    {
+      key=tolower($0);
+      if (!seen[key]++) {
+        if (out != "") out = out "|" $0; else out = $0;
+      }
+    }
+    END { print out }
+  '
+}
+
 # Max payload size (32KB) to avoid bloating additionalContext
 MAX_PAYLOAD_BYTES=32768
 
@@ -535,6 +593,7 @@ augment_symbol() {
 
   result="$(run_loct find "$symbol")"
   [[ -z "$result" ]] && return 1
+  result="$(printf '%s\n' "$result" | dedupe_lines)"
 
   # If nothing found: param=0, sym=0, sem=0
   local c_sym c_sem c_param
@@ -556,6 +615,107 @@ $FILE_CONTEXT"
 
   emit_hook_output "find $symbol" "$combined"
   exit 0
+}
+
+augment_cross_match_query() {
+  local query="$1"
+  local result cross
+
+  result="$(run_loct find "$query")"
+  [[ -z "$result" ]] && return 1
+  result="$(printf '%s\n' "$result" | dedupe_lines)"
+
+  cross="$(printf '%s\n' "$result" | extract_cross_match)"
+  [[ -z "$cross" ]] && return 1
+
+  emit_hook_output "cross-match $query" "$cross"
+  exit 0
+}
+
+augment_regex_groups() {
+  local pattern="$1"
+  local groups_out=""
+  local single_terms=()
+  local group_count=0
+  local max_groups=3
+
+  # If this is a simple OR list of symbols (no regex metacharacters),
+  # let loct find handle it directly to preserve exact matches.
+  if printf '%s' "$pattern" | grep -q '|' \
+    && ! printf '%s' "$pattern" | grep -qE '[\.\*\+\?\(\)\[\]\{\}\\]'; then
+    local simple_ok=1
+    IFS='|' read -r -a groups <<< "$pattern"
+    for g in "${groups[@]}"; do
+      [[ -z "$g" ]] && simple_ok=0 && break
+      if ! printf '%s' "$g" | grep -qE '^[A-Za-z_][A-Za-z0-9_]*$'; then
+        simple_ok=0
+        break
+      fi
+    done
+    if [[ "$simple_ok" -eq 1 ]]; then
+      local result
+      result="$(run_loct find "$pattern")"
+      [[ -z "$result" ]] && return 1
+      result="$(printf '%s\n' "$result" | dedupe_lines)"
+      emit_hook_output "find $pattern" "$result"
+      exit 0
+    fi
+  fi
+
+  IFS='|' read -r -a groups <<< "$pattern"
+  for g in "${groups[@]}"; do
+    local terms joined term_count
+    terms="$(extract_terms "$g" | join_unique_terms)"
+    [[ -z "$terms" ]] && continue
+    term_count="$(printf '%s' "$terms" | tr '|' '\n' | grep -c '.')"
+
+    if [[ "$term_count" -ge 2 ]]; then
+      group_count=$((group_count + 1))
+      [[ "$group_count" -gt "$max_groups" ]] && break
+      local result cross
+      result="$(run_loct find "$terms")"
+      [[ -z "$result" ]] && continue
+      cross="$(printf '%s\n' "$result" | extract_cross_match)"
+      [[ -n "$cross" ]] && groups_out+="-- group: ${terms}\n${cross}\n"
+    elif [[ "$term_count" -eq 1 ]]; then
+      local t
+      t="$(printf '%s' "$terms" | tr '|' '\n' | head -1)"
+      single_terms+=("$t")
+    fi
+  done
+
+  # Optionally add where-symbol for symbol-ish single terms (max 2)
+  local single_out=""
+  local single_added=0
+  for t in "${single_terms[@]}"; do
+    local t_lower
+    t_lower="$(printf '%s' "$t" | tr 'A-Z' 'a-z')"
+    is_stop_term "$t_lower" && continue
+    if is_symbolish "$t"; then
+      single_added=$((single_added + 1))
+      [[ "$single_added" -gt 2 ]] && break
+      local w
+      w="$(run_loct query where-symbol "$t")"
+      [[ -n "$w" ]] && single_out+="-- where-symbol: ${t}\n${w}\n"
+    else
+      # Non-symbolish but meaningful token (e.g., "overlap")
+      # Limit to 2 singles to avoid flooding
+      single_added=$((single_added + 1))
+      [[ "$single_added" -gt 2 ]] && break
+      if [[ ${#t} -ge 4 ]]; then
+        local r
+        r="$(run_loct find "$t")"
+        r="$(printf '%s\n' "$r" | dedupe_lines)"
+        [[ -n "$r" ]] && single_out+="-- find: ${t}\n${r}\n"
+      fi
+    fi
+  done
+
+  if [[ -n "$groups_out" || -n "$single_out" ]]; then
+    emit_hook_output "regex-groups $pattern" "${groups_out}${single_out}"
+    exit 0
+  fi
+  return 1
 }
 
 augment_file() {
@@ -662,16 +822,9 @@ fi
 # 5) Multi-term symbol search with | alternation or .* wildcards
 # E.g., "ApiClient|send_request", "user_model.*fetch|fetch.*endpoint"
 # Transform: split on | and .* to extract individual terms
-if printf '%s' "$PATTERN" | grep -qE '\||\.\*|\.\+' && printf '%s' "$PATTERN" | grep -qE '[A-Z_]'; then
-  # Transform: replace .* and .+ with |, then clean up regex noise
-  # canonical_model.*vision|vision.*endpoint → canonical_model|vision|vision|endpoint
-  CLEAN_PATTERN="$(printf '%s' "$PATTERN" | sed 's/\.\*/|/g; s/\.\+/|/g; s/[\^$]//g; s/\\//g; s/||*/|/g; s/^|//; s/|$//')"
-  # Extract unique valid symbol terms (alphanumeric with _ or camelCase)
-  UNIQUE_TERMS="$(printf '%s' "$CLEAN_PATTERN" | tr '|' '\n' | grep -E '^[a-zA-Z_][a-zA-Z0-9_]*$' | sort -u | tr '\n' '|' | sed 's/|$//')"
-  TERM_COUNT="$(printf '%s' "$UNIQUE_TERMS" | tr '|' '\n' | grep -c '.')"
-  if [[ "$TERM_COUNT" -ge 2 ]] && [[ -n "$UNIQUE_TERMS" ]]; then
-    augment_symbol "$UNIQUE_TERMS"
-  fi
+if printf '%s' "$PATTERN" | grep -qE '\||\.\*|\.\+'; then
+  # Treat regex groups as intent groups, not a single OR query.
+  augment_regex_groups "$PATTERN"
 fi
 
 # 6) Symbol-ish patterns -> loct find
@@ -712,8 +865,15 @@ CLEAN_SYM="$(printf '%s' "$PATTERN" | \
   head -5 | \
   tr '\n' '|' | \
   sed 's/|$//')"
-# Try find with cleaned pattern (ignore failure)
-[[ -n "$CLEAN_SYM" ]] && augment_symbol "$CLEAN_SYM" 2>/dev/null || true
+# Try cross-match for multi-token fallback; otherwise normal find
+if [[ -n "$CLEAN_SYM" ]]; then
+  TERM_COUNT="$(printf '%s' "$CLEAN_SYM" | tr '|' '\n' | grep -c '.')"
+  if [[ "$TERM_COUNT" -ge 2 ]]; then
+    augment_cross_match_query "$CLEAN_SYM" 2>/dev/null || true
+  else
+    augment_symbol "$CLEAN_SYM" 2>/dev/null || true
+  fi
+fi
 
 # Otherwise: no augmentation
 exit 0
