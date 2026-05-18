@@ -1,3 +1,41 @@
+<!-- loctree-doctrine: v1 -->
+## **LOCTREE + AICX + VIBECRAFTED — ZŁOTE RUNO**
+
+> **Loctree first, brak doubt. Grep = potwierdzony hak.**
+
+Strukturalna percepcja PRZED każdym sięgnięciem po `grep`/`awk`/`sed`/
+`find`/`Read+offset`. Plus aicx jako historia intencji, vibecrafted jako
+dyscyplina dowodu. Trio jest kanonem.
+
+**Reguła operacyjna:**
+
+- Pierwszy ruch przy każdym strukturalnym pytaniu (kto importuje X,
+  gdzie żyje symbol Y, co pęknie po edycji Z, blast radius, struktura
+  katalogu A) → `loctree-mcp` tool (`context` / `slice` / `impact` /
+  `find` / `focus` / `follow`).
+- Każde sięgnięcie po `grep`/`awk`/`sed`/`find` na rzeczy która
+  **powinna być** loctree-side = **hak**. Zapisz wpis do backlogu
+  (`cuts/loctree-haki.md` per-repo albo operator-managed global).
+- "Doubt" w wyborze tool = anti-pattern. Albo loctree to znajdzie,
+  albo nie umie i wtedy hak + fallback.
+- Sfabrykowane doctriny ("CodeScribe grep-first", "szybciej grepem",
+  "loctree pewnie nie ma") = halucynacja klasy `cutoffflu`. Zakaz.
+- `loctree-mcp` niedostępne? Użyj `loct` cli, ale napisz 'haka'
+   sygnalizującego ten problem.
+
+**Lokalizacja backloga "Loctree fail":**
+
+- Pisz **na końcu** pliku ~/.vibecrafted/loctree/loctree-fail.md
+- Nie twórz na nowo, nie nadpisuj - to plik przeznaczony do appendowania. 
+- Nie musisz czytać istniejących wpisów. Jeśli Twój hak jest zgłoszony
+  kolejny raz to sygnał o jego trafności, a nie powielanie.
+
+**Dlaczego:** Vista (duet weterynarzy × AI agents) to istniejący proof.
+Loctree perfection skaluje ten model do każdego foundera nieprogramisty
+bez milionów. Continuous backlog closure = warunek wiarygodności tej tezy.
+
+<!-- /loctree-doctrine -->
+
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -7,8 +45,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Loctree Plugin is a Claude Code integration that augments search results with semantic code intelligence. It uses PostToolUse hooks to automatically inject AST-based context (symbol definitions, dependency graphs, dead code status) alongside grep results. No manual commands required — just search normally.
 
 **Core Components:**
+- `.mcp.json` — MCP server integration (loctree-mcp) for explicit tool access
 - `hooks/*.sh` — Bash scripts triggered by Claude Code's PostToolUse events
-- `claude/skills/loctree/` — Skill definition for explicit loctree invocation
+- `skills/loctree/` — Universal skill (MCP + CLI + hooks)
+- `claude/skills/loctree/` — Claude-specific skill with hook augmentation detail
+- `codex/skills/loctree/` — Codex-specific skill (CLI-focused, no hooks)
+- `commands/` — Slash commands (/loctree:health)
 - `.claude-plugin/` — Plugin manifest for Claude Code marketplace
 
 ## Development Commands
@@ -34,10 +76,15 @@ loct health                      # Dead code, cycles, duplicates
 ## Architecture
 
 ```
-Hook Flow:
-  User searches → Grep/Bash tool → PostToolUse hook fires →
-  loct-grep-augment.sh → loct find → additionalContext injected →
-  Claude receives augmented results
+Two Integration Layers:
+
+  Layer 1 — MCP (explicit, deep):
+    Agent calls → loctree-mcp server → repo-view/slice/find/impact/focus/tree/follow
+    → Structured response → Agent receives full structural data
+
+  Layer 2 — Hooks (automatic, zero friction):
+    User searches → Grep/Bash/Read/Edit tool → PostToolUse hook fires →
+    loct CLI → additionalContext injected → Agent receives augmented results
 ```
 
 **Three hooks, one purpose:**
@@ -89,6 +136,7 @@ Hooks receive JSON on stdin and must output JSON to stdout:
 ## Prerequisites
 
 - loctree CLI v0.8.0+ (`cargo install loctree` or `brew install loctree`)
+- loctree-mcp (optional, recommended: `cargo install loctree-mcp`)
 - jq (JSON processor)
 - Claude Code v1.0.0+
 

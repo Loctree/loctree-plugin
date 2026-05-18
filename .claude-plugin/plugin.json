@@ -1,33 +1,26 @@
 {
   "name": "loctree",
-  "version": "1.0.0",
-  "description": "A holographic map of code for AI agents. When Claude searches, loctree adds semantic context: symbol definitions, dependency graphs, impact analysis, and dead code detection.",
+  "version": "0.2.0",
+  "description": "Structural perception for AI agents — slice before edit, impact before delete, find before create, prism before vc-polarize. Multi-language code intelligence powered by loctree-mcp (snapshot, polyglot, prism scoring) and loctree-lsp (live tree-sitter, JS/TS/TSX). Doctrine: no edit without orientation, no polarize without prism evidence.",
   "author": {
     "name": "VetCoders",
-    "url": "https://github.com/Loctree"
+    "email": "loct@loct.io",
+    "url": "https://loctree.com"
   },
-  "license": "MIT",
+  "homepage": "https://loctree.com/plugin",
+  "repository": "https://github.com/Loctree/loctree-plugin",
+  "license": "Apache-2.0",
   "keywords": [
-    "codebase-intelligence",
-    "ast",
-    "dependency-graph",
-    "code-analysis",
-    "dead-code",
-    "symbol-search",
-    "semantic-search",
-    "auto-augment"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Loctree/loctree-plugin"
-  },
-  "prerequisites": {
-    "cli": "loct --version",
-    "install": "cargo install loctree",
-    "alternatives": [
-      "brew install loctree",
-      "npm install -g loctree"
-    ]
-  },
-  "homepage": "https://loct.io"
+    "lsp",
+    "tree-sitter",
+    "structural-analysis",
+    "perception",
+    "code-intelligence",
+    "rust-analyzer-for-agents",
+    "impact-analysis",
+    "polyglot",
+    "prism",
+    "vc-polarize",
+    "vibecrafted"
+  ]
 }

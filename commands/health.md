@@ -1,37 +1,63 @@
-# /loctree:health - Codebase Health Check
+---
+name: health
+description: Run codebase health analysis via loctree — dead exports, circular dependencies, duplicate exports, hotspots, and overall health score. Invoke with `/loctree:health`.
+allowed-tools:
+  - Bash
+  - mcp__loctree-mcp__follow
+  - mcp__loctree-mcp__find
+  - mcp__loctree-mcp__impact
+---
 
-Run a comprehensive health analysis of the current codebase.
+# /loctree:health — codebase health check
 
-## Usage
+Run a comprehensive health analysis of the current project.
 
+## Preferred path — MCP
+
+If the `loctree-mcp` server is wired (it is, by default, via `.mcp.json`):
+
+```jsonc
+{ "tool": "follow", "scope": "all", "limit": 10 }
 ```
-/loctree:health
+
+`follow scope:all` is the omnibus signal pass — returns the top 3 from each of
+`dead`, `cycles`, `twins`, and `hotspots` in one call.
+
+For a deeper pass per signal:
+
+```jsonc
+{ "tool": "follow", "scope": "dead",   "limit": 50 }
+{ "tool": "follow", "scope": "cycles", "limit": 50 }
+{ "tool": "follow", "scope": "twins",  "limit": 50 }
+{ "tool": "follow", "scope": "hotspots" }
 ```
 
-## What It Does
+## Fallback path — CLI
 
-1. Runs `loct health` to analyze the codebase
-2. Reports:
-   - Dead exports (unused code)
-   - Circular dependencies
-   - Duplicate exports
-   - Overall health score
+If MCP is not available:
 
-## Instructions
+```bash
+loct health
+loct health --json   # machine-readable
+```
 
-When this command is invoked:
+## Reporting
 
-1. Run `loct health` in the project root
-2. Summarize the findings:
-   - List any HIGH severity issues first
-   - Provide actionable suggestions for each issue
-   - Report the overall health score
+After receiving the result, summarize for the user:
 
-3. If there are dead exports, suggest files that can be safely deleted.
+1. **Health score** if `loct health` reported one (0..100). Otherwise summarize coarse signals (dead %, cycle count, twin count, hotspot count).
+2. **HIGH-severity findings first** — every cycle is a finding; every twin is a finding; dead-export clusters >5 files are a finding.
+3. **Per finding** — emit `file:line` citation and a one-line actionable recommendation.
+4. **Quick wins** — list any dead symbols safe to remove (run `mcp__loctree-mcp__impact` per candidate to confirm zero transitive consumers before recommending `git rm`).
 
-4. If there are circular dependencies, explain the cycle and suggest how to break it.
+## Authority
 
-## Example Output
+Health results carry `loctree_derived` (analyzer inference). The use-graph counts
+`pub use` re-exports as live (known limitation) — before recommending deletion of a
+"dead" symbol, verify via `impact` that the transitive consumer count is genuinely
+zero.
+
+## Example output
 
 ```
 Codebase Health Report
@@ -39,19 +65,29 @@ Codebase Health Report
 
 Health Score: 78/100
 
-Issues Found:
-- 3 dead exports (unused code)
-- 1 circular dependency cycle
+Findings (severity sorted):
+- (P1) Cycle: src/a.ts → src/b.ts → src/c.ts → src/a.ts
+       Break the lowest-cohesion edge: src/b.ts → src/c.ts. Move shared
+       types to src/types/shared.ts.
+- (P2) Twins: 2 definitions of `loadConfig`
+       src/config/loader.ts:15 and src/legacy/config.ts:42.
+       Recommendation: keep loader.ts, deprecate legacy with re-export shim.
+- (P3) Dead: 3 candidate dead exports
+       src/utils/deprecated.ts:oldHelper (zero consumers, zero re-exports)
+       src/api/legacy.ts:LegacyClient (zero consumers, zero re-exports)
+       Run /loctree:impact per file to confirm before git rm.
 
-Dead Exports:
-- src/utils/deprecated.ts:oldHelper (not imported anywhere)
-- src/api/legacy.ts:LegacyClient (not imported anywhere)
-
-Circular Dependencies:
-- src/a.ts → src/b.ts → src/c.ts → src/a.ts
-  Suggestion: Move shared types to src/types/shared.ts
-
-Quick Wins:
-- Delete src/utils/deprecated.ts (saves 45 LOC)
-- Break cycle at src/b.ts → src/c.ts
+Quick wins:
+- git rm src/utils/deprecated.ts (saves 45 LOC, impact confirmed zero)
+- Break cycle at src/b.ts → src/c.ts (extract shared types)
 ```
+
+## Pair with
+
+- After `dead` candidates surface → `/loctree:impact <file>` per candidate before `git rm`
+- After `cycles` surface → `/loctree:slice` on the proposed break-edge file
+- After `twins` surface → `/loctree:find <name> mode:where-symbol` to confirm definition sites
+
+---
+
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.`

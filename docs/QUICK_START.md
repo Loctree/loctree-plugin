@@ -154,10 +154,30 @@ The hook recognizes various patterns:
 
 ---
 
+## Step 5: Try the explicit MCP surface
+
+Hooks are automatic; the MCP surface is your direct, deep dive. Try the orchestrator
+slash command:
+
+```text
+/loctree                    # perception-before-action orchestrator
+/loctree:context            # six-card Agent Context Pack
+/loctree:slice src/auth.ts  # file deps + consumers + exports
+/loctree:impact src/types.rs  # blast radius before delete or rename
+/loctree:find UserService   # symbol-aware search (5 modes)
+/loctree:focus src/api      # module deep-dive
+/loctree:follow scope:dead  # signal pursuit
+/loctree:prism "task-a" "task-b"  # smear score before vc-polarize
+```
+
+Each maps to a thin SKILL.md wrapper around a single MCP tool, with full doctrine for
+when to call vs avoid.
+
 ## What's Next?
 
-- **Deep dive into hooks**: Read [HOOKS.md](../HOOKS.md) for configuration options
+- **Deep dive into hooks**: Read [HOOKS.md](./HOOKS.md) for configuration options
 - **Architecture overview**: See [ARCHITECTURE.md](./ARCHITECTURE.md) for how it works
+- **Marketplace copy**: See [MARKETPLACE_LISTING.md](./MARKETPLACE_LISTING.md) for the public-facing description
 - **Common questions**: Check [FAQ.md](./FAQ.md)
 
 ---
@@ -176,4 +196,4 @@ The hook recognizes various patterns:
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.` with AI Agents by VetCoders (c)2024-2026 LibraxisAI

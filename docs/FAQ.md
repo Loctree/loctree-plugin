@@ -44,12 +44,24 @@ See [supported languages](https://loct.io/docs/languages) for the full list.
 
 ### How do I install loctree CLI?
 
+Recommended — signed bundle:
+
 ```bash
-cargo install loctree
+curl -fsSL https://loct.io/install.sh | bash
 ```
 
-Or with Homebrew:
+This lands `loct`, `loctree`, `loctree-mcp`, `aicx`, `aicx-mcp` together. The LSP
+ships separately:
+
 ```bash
+npm install -g @loctree/loctree-lsp
+```
+
+Per-binary fallback:
+
+```bash
+cargo install loctree loctree-mcp loctree-lsp
+# or
 brew install loctree
 ```
 
@@ -227,4 +239,4 @@ Remove the PostToolUse section from `~/.claude/settings.json` to disable all loc
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.` with AI Agents by VetCoders (c)2024-2026 LibraxisAI

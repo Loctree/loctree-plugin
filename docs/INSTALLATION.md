@@ -1,247 +1,213 @@
 # Installation Guide
 
-Complete step-by-step guide for installing the Loctree Plugin for Claude Code.
+Complete step-by-step guide for installing the Loctree plugin for Claude Code and Codex.
+
+The plugin ships **no native binaries**. It wires three external tools that must be on
+`PATH`: `loct` (CLI), `loctree-mcp` (MCP server), and `loctree-lsp` (LSP daemon, optional but recommended for live JS/TS/TSX).
 
 ## Prerequisites
 
-Before installing the plugin, ensure you have:
+- **Claude Code v1.0+** ([claude.ai/code](https://claude.ai/code)) or any Codex-compatible host
+- **jq** — JSON processor used by the bash hooks
+- **bash** — hooks are bash-portable; on Windows use Git Bash or WSL until `hooks/run-hook.cmd` is wired in 0.3.0
+- **macOS or Linux** (Windows partial — see Known Limitations in [`../CHANGELOG.md`](../CHANGELOG.md))
 
-- **Claude Code** (latest version) - [claude.ai/code](https://claude.ai/code)
-- **Rust toolchain** - For installing loctree CLI
-- **jq** - For JSON processing in hooks
-- **Python 3** - For shell command parsing (usually pre-installed on macOS/Linux)
+## Step 1: Install the loctree toolchain
 
-## Step 1: Install Loctree CLI
-
-The plugin requires the `loctree` CLI tool. Install it using Cargo (Rust's package manager):
+### Option A (recommended) — signed bundle
 
 ```bash
-# Install Rust if you don't have it
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-source ~/.cargo/env
-
-# Install loctree
-cargo install loctree
-
-# Verify installation
-loct --version
-# Expected: loctree 0.8.x or higher
+curl -fsSL https://loct.io/install.sh | bash
 ```
 
-### Alternative Installation Methods
+Ships `loct`, `loctree`, `loctree-mcp`, `aicx`, `aicx-mcp` as prebuilt binaries
+into `~/.local/bin` (or `~/bin` on Linux when present).
+
+`loctree-lsp` ships separately on npm:
 
 ```bash
-# macOS with Homebrew (if available)
-brew install loctree
+npm install -g @loctree/loctree-lsp
+```
 
-# Or build from source
+### Option B — per-binary install
+
+```bash
+# npm
+npm install -g @loctree/loct
+npm install -g @loctree/loctree-mcp
+npm install -g @loctree/loctree-lsp
+
+# Homebrew (CLI + MCP, no LSP yet)
+brew install loctree/cli/loct
+brew install loctree/mcp/loct-mcp
+
+# Cargo (build from source)
+cargo install loctree
+cargo install loctree-mcp
+cargo install loctree-lsp
+```
+
+### Option C — build from source
+
+```bash
 git clone https://github.com/Loctree/loctree-suite.git
 cd loctree-suite
-cargo install --path crates/loctree
+make install   # builds loct, loctree-mcp, loctree-lsp into ~/.local/bin
 ```
 
-### Verify loctree is in PATH
+### Verify
 
 ```bash
-which loct
-# Expected: /Users/yourname/.cargo/bin/loct
+loct --version          # 0.10.3 or higher
+loctree-mcp --version   # 0.10.3 or higher
+loctree-lsp --version   # 0.10.3 or higher
+jq --version            # 1.6 or higher
+```
 
-# If not found, add to your shell profile:
-echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.zshrc
+If any binary is missing from `PATH`, add the cargo / `~/.local/bin` directory to
+your shell profile:
+
+```bash
+echo 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"' >> ~/.zshrc
 source ~/.zshrc
 ```
 
-## Step 2: Install jq (if not present)
+## Step 2: Install the plugin
 
-```bash
-# macOS
-brew install jq
+### Claude Code marketplace (preferred)
 
-# Ubuntu/Debian
-sudo apt install jq
-
-# Verify
-jq --version
-# Expected: jq-1.6 or higher
-```
-
-## Step 3: Install the Plugin
-
-### Option A: From Claude Code Marketplace (Recommended)
-
-```
+```text
 /plugin marketplace add Loctree/loctree-plugin
 /plugin install loctree
 ```
 
-### Option B: Manual Installation
+The plugin auto-wires:
 
-1. **Clone the plugin repository:**
+- `.mcp.json` — declares `loctree-mcp` (stdio) and `loctree-lsp` (stdio, with `extensionToLanguage` map for JS/TS/TSX)
+- `hooks/hooks.json` — registers five hooks under `SessionStart`, `PostToolUse`, `PreToolUse`
+- `skills/` — 10 slash commands (orchestrator + 9 thin per-tool wrappers)
+- `agents/` — 3 dispatchable agents (`structural-reviewer`, `pre-edit-context`, `refactor-impact-scout`)
+- `commands/` — `/loctree:health` shortcut
+
+### Manual install from a checkout
 
 ```bash
 git clone https://github.com/Loctree/loctree-plugin.git ~/loctree-plugin
+ln -s ~/loctree-plugin ~/.claude/plugins/loctree
 ```
 
-2. **Copy hook scripts to Claude Code hooks directory:**
+(Exact plugin directory depends on your Claude Code version — see your host's plugin docs.)
+
+### Codex install
+
+The plugin emits a `codex/` directory with agent definitions, skill mirrors, and hook
+stubs that Codex consumes natively. Point your Codex config at it:
 
 ```bash
-mkdir -p ~/.claude/hooks
-cp ~/loctree-plugin/hooks/*.sh ~/.claude/hooks/
-chmod +x ~/.claude/hooks/loct-*.sh
+ln -s /path/to/loctree-plugin/codex/AGENTS.md ~/.codex/loctree-AGENTS.md
+ln -s /path/to/loctree-plugin/codex/skills    ~/.codex/loctree-skills
 ```
 
-3. **Register hooks in Claude Code settings:**
+For Codex hosts that wire MCP, add to `~/.codex/config.toml`:
 
-Edit `~/.claude/settings.json` and add the PostToolUse hooks:
+```toml
+[mcp_servers.loctree-mcp]
+command = "loctree-mcp"
 
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Grep",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-grep-augment.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-grep-augment.sh --bash-filter"
-          }
-        ]
-      },
-      {
-        "matcher": "Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-read-context.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-edit-warning.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
+[mcp_servers.loctree-lsp]
+command = "loctree-lsp"
 ```
 
-4. **Install the skill (optional):**
+## Step 3: Snapshot warm-up (optional)
 
-```bash
-mkdir -p ~/.claude/skills
-cp -r ~/loctree-plugin/claude/skills/loctree ~/.claude/skills/
-```
+Loctree **automatically creates a snapshot** on first MCP call or first CLI command.
+Cold snapshot is ~15 s on a medium repo; warm calls are ~0.3 s.
 
-## Step 4: Initialize Your Project (Optional)
-
-Loctree **automatically creates a snapshot** on first search and caches it for subsequent calls:
-
-```
-First search:  ~15s (scans codebase, creates .loctree/)
-Second search: ~0.3s (uses cached snapshot)
-```
-
-If you want to pre-warm the cache before your first search:
+To pre-warm before your first session:
 
 ```bash
 cd /path/to/your/project
-loct scan  # Optional - creates snapshot proactively
-
-# Verify snapshot was created
-ls -la .loctree/
-# Expected: snapshot.json and other index files
+loct scan
+ls -la .loctree/        # expect snapshot.json + index files
 ```
 
-> **Note:** The `.loctree/` directory is auto-generated. Add it to `.gitignore` if not already present.
+> The `.loctree/` directory is auto-generated and `.gitignore`'d by the plugin shim.
 
-## Step 5: Verify Installation
+## Step 4: Restart Claude Code or Codex
 
-Run this verification script to check everything is set up correctly:
+Plugins are loaded at session start. After install, run `/clear` or restart the
+host to pick up the new hooks and MCP wiring.
+
+## Step 5: Verify
+
+Open any source file inside a `.loctree`-indexed repo. The `SessionStart` hook
+emits an Agent Context Pack as `additionalContext` on the first turn. Subsequent
+`Read`, `Edit`, `Grep`, `Bash` calls trigger `PostToolUse` hooks that inject
+structural context.
+
+To inspect hook activity in real time:
 
 ```bash
-# Check loctree CLI
-echo -n "loctree CLI: "
-loct --version 2>/dev/null && echo "✓" || echo "✗ NOT FOUND"
-
-# Check jq
-echo -n "jq: "
-jq --version 2>/dev/null && echo "✓" || echo "✗ NOT FOUND"
-
-# Check hooks are executable
-echo "Hooks:"
-for hook in ~/.claude/hooks/loct-*.sh; do
-  echo -n "  $(basename $hook): "
-  [[ -x "$hook" ]] && echo "✓ executable" || echo "✗ not executable"
-done
-
-# Check settings.json has PostToolUse
-echo -n "PostToolUse hooks configured: "
-cat ~/.claude/settings.json 2>/dev/null | jq -e '.hooks.PostToolUse' >/dev/null 2>&1 && echo "✓" || echo "✗"
+tail -f ~/.claude/logs/loct-hook.log
 ```
 
-Expected output:
-```
-loctree CLI: loctree 0.8.7 ✓
-jq: jq-1.7.1 ✓
-Hooks:
-  loct-edit-warning.sh: ✓ executable
-  loct-grep-augment.sh: ✓ executable
-  loct-read-context.sh: ✓ executable
-PostToolUse hooks configured: ✓
-```
+You should see entries like:
 
-## Step 6: Restart Claude Code
-
-After installation, restart Claude Code or run `/clear` to load the new hooks.
+```
+==== CLAUDE: Grep ====
+pattern: useAuth
+---- LOCT CALL ----
+ms: 287
+cmd: loct find useAuth
+```
 
 ## Troubleshooting
 
 ### "loct: command not found"
 
-Ensure `~/.cargo/bin` is in your PATH:
-
 ```bash
-export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.cargo/bin:$HOME/.local/bin:$PATH"
 ```
 
-Add this line to `~/.zshrc` or `~/.bashrc` for persistence.
+Add to `~/.zshrc` or `~/.bashrc` for persistence.
 
-### Hooks not triggering
+### Hooks aren't triggering
 
-1. Check hooks are executable: `chmod +x ~/.claude/hooks/loct-*.sh`
-2. Verify settings.json syntax: `jq . ~/.claude/settings.json`
-3. Check hook logs: `tail -f ~/.claude/logs/loct-hook.log`
+1. Check hooks are executable:
+   ```bash
+   chmod +x /path/to/loctree-plugin/hooks/loct-*.sh
+   ```
+2. Verify `${CLAUDE_PLUGIN_ROOT}` resolves correctly. With marketplace install this is automatic; with manual symlink make sure the symlink target is absolute.
+3. Restart Claude Code or run `/clear`.
 
-### First search is slow (~15s)
+### First call is slow (~15 s)
 
-This is normal - loctree scans the codebase and creates a cached snapshot in `.loctree/`. Subsequent searches will be fast (~0.3s).
+Normal. Loctree scans the codebase and creates `.loctree/`. Subsequent calls are
+~0.3 s. Pre-warm with `loct scan` if you want to avoid the first-call latency.
 
-If you want to avoid the initial delay, run `loct scan` before your first search session.
+### Cold-start LSP returns `-32001`
 
-### "No snapshot found" message
+The LSP `initialize` is non-blocking; snapshot loads in the background. Retry the
+request after a few seconds, or trust the `loct` CLI fallback in agents.
 
-This informational message appears only on the first search. Loctree automatically creates and caches the snapshot - no action required.
+### `extensionToLanguage` looks like dead config
 
-## Next Steps
+Claude Code does not yet parse this field; Codex hosts that wire LSP-via-MCP do.
+Forward-compatible scaffolding — until Claude Code adopts the convention,
+`loctree-lsp` is invoked with default args and routes by working directory.
 
-- Read the [Quick Start Guide](./QUICK_START.md) for a 5-minute tutorial
-- Check [HOOKS.md](./HOOKS.md) for hook configuration details
-- See [FAQ](./FAQ.md) for common questions
+### Windows host
+
+Bash hooks need Git Bash or WSL on `PATH`. The `hooks/run-hook.cmd` polyglot
+wrapper exists for 0.3.0 wiring; not yet active in `hooks.json`.
+
+## Next steps
+
+- [Quick Start](./QUICK_START.md) — 5-minute tutorial
+- [Architecture](./ARCHITECTURE.md) — full data flow with MCP + LSP + hooks
+- [Hooks reference](./HOOKS.md) — per-hook detail with version history
+- [FAQ](./FAQ.md) — common questions
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.` with AI Agents by VetCoders (c)2024-2026 LibraxisAI

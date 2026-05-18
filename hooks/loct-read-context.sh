@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# loct-read-context.sh v1 - File context augmentation for Read tool
+# loct-read-context.sh v2 - File context augmentation for Read tool (no impact, slice only)
 # ============================================================================
 # Purpose:
 #   PostToolUse hook for Claude Code that adds loctree context when reading
@@ -18,13 +18,6 @@ set -uo pipefail
 export PATH="$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:$PATH"
 
 # ---------------------------------------------------------------------------
-# Debug: log every invocation to verify hook is triggered
-# ---------------------------------------------------------------------------
-DEBUG_LOG="$HOME/.claude/logs/loct-read-debug.log"
-mkdir -p "$(dirname "$DEBUG_LOG")" 2>/dev/null || true
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] Hook invoked" >> "$DEBUG_LOG"
-
-# ---------------------------------------------------------------------------
 # Dependencies
 # ---------------------------------------------------------------------------
 command -v loct >/dev/null 2>&1 || exit 0
@@ -33,7 +26,7 @@ command -v jq   >/dev/null 2>&1 || exit 0
 # ---------------------------------------------------------------------------
 # Logging (optional, same location as grep hook)
 # ---------------------------------------------------------------------------
-LOG_FILE="${LOCT_HOOK_LOG_FILE:-$HOME/.claude/logs/loct-hook.log}"
+LOG_FILE="${LOCT_HOOK_LOG_FILE:-$HOME/.claude/logs/loct-read.log}"
 mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
 
 log_line() {
@@ -110,16 +103,14 @@ log_line "==========================="
 # Run loct commands
 # ---------------------------------------------------------------------------
 SLICE_OUTPUT=""
-IMPACT_OUTPUT=""
 
-# Get file structure (slice)
+# Get file structure (slice) - deps + consumers summary
+# NOTE: impact analysis removed to reduce context bloat.
+# The loct-edit-warning hook handles impact checks before edits.
 SLICE_OUTPUT="$(run_loct_in_repo loct slice "$REL_PATH")" || true
 
-# Get impact analysis (what depends on this file)
-IMPACT_OUTPUT="$(run_loct_in_repo loct impact "$REL_PATH")" || true
-
-# Skip if both are empty
-if [[ -z "$SLICE_OUTPUT" && -z "$IMPACT_OUTPUT" ]]; then
+# Skip if empty
+if [[ -z "$SLICE_OUTPUT" ]]; then
   exit 0
 fi
 
@@ -137,13 +128,6 @@ if [[ -n "$SLICE_OUTPUT" ]]; then
   CONTEXT+="
 --- FILE STRUCTURE (slice) ---
 ${SLICE_OUTPUT}
-"
-fi
-
-if [[ -n "$IMPACT_OUTPUT" ]] && [[ "$IMPACT_OUTPUT" != *"No impact"* ]] && [[ "$IMPACT_OUTPUT" != *"not found"* ]]; then
-  CONTEXT+="
---- IMPACT ANALYSIS (what depends on this file) ---
-${IMPACT_OUTPUT}
 "
 fi
 

@@ -1,216 +1,168 @@
 # Architecture
 
-How the Loctree Plugin integrates with Claude Code.
+How the `loctree` plugin integrates with Claude Code and Codex.
 
 ## Overview
 
+The plugin is **three layers stacked over one snapshot**. All three answer the same
+question — "what is structurally true about this codebase right now" — through
+different surfaces.
+
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Claude Code                               │
-├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│   User: "Find where useAuth is defined"                          │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │         Claude (LLM)                  │                      │
-│   │   Decides to use Grep tool            │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │         Grep Tool                     │                      │
-│   │   pattern: "useAuth"                  │                      │
-│   │   result: 5 files                     │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │      PostToolUse Hook System          │◄─── hooks.json      │
-│   │   matcher: "Grep"                     │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │    loct-grep-augment.sh              │                      │
-│   │                                       │                      │
-│   │  1. Parse hook input (JSON)           │                      │
-│   │  2. Extract pattern: "useAuth"        │                      │
-│   │  3. Detect pattern type (camelCase)   │                      │
-│   │  4. Run: loct find "useAuth"          │                      │
-│   │  5. Format output as JSON             │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │         Loctree CLI                   │                      │
-│   │                                       │                      │
-│   │  - Reads .loctree/snapshot.json       │                      │
-│   │  - Symbol search (AST-based)          │                      │
-│   │  - Semantic matching (fuzzy)          │                      │
-│   │  - Dead code detection                │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │     Hook Output (JSON)                │                      │
-│   │                                       │                      │
-│   │  {                                    │                      │
-│   │    "hookSpecificOutput": {            │                      │
-│   │      "additionalContext": "..."       │◄─── Injected to LLM │
-│   │    }                                  │                      │
-│   │  }                                    │                      │
-│   └──────────────────────────────────────┘                      │
-│                          │                                       │
-│                          ▼                                       │
-│   ┌──────────────────────────────────────┐                      │
-│   │         Claude (LLM)                  │                      │
-│   │                                       │                      │
-│   │   Now has:                            │                      │
-│   │   - Original grep results (5 files)   │                      │
-│   │   - Symbol definitions                │                      │
-│   │   - Semantic matches                  │                      │
-│   │   - Dead code status                  │                      │
-│   └──────────────────────────────────────┘                      │
-│                                                                  │
-└─────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────┐
+│                        Claude Code / Codex                          │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                     │
+│ Layer 1: MCP (explicit, deep)                                       │
+│   Agent calls mcp__loctree-mcp__<tool>                              │
+│     │                                                                │
+│     ▼                                                                │
+│   loctree-mcp (stdio)                                                │
+│   nine canonical tools: context · repo-view · slice · find · impact │
+│                         tree · focus · follow · prism                │
+│                                                                     │
+│ Layer 2: LSP (live AST, JS/TS/TSX)                                  │
+│   Custom requests:                                                   │
+│     loctree/find · loctree/slice · loctree/impact · loctree/follow  │
+│     loctree/astQuery · loctree/contextAtlas · loctree/semantic      │
+│     loctree/aicx · loctree/diff · loctree/health · loctree/refresh  │
+│                                                                     │
+│ Layer 3: Hooks (automatic, zero friction)                           │
+│   SessionStart  → loct-context-card.sh   → Agent Context Pack       │
+│   PostToolUse:Grep|Bash → loct-grep-augment.sh                      │
+│   PostToolUse:Read → loct-read-context.sh                           │
+│   PostToolUse:Edit → loct-edit-warning.sh                           │
+│   PreToolUse:Bash → loct-smart-suggest.sh                           │
+│                                                                     │
+└────────────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+                  ┌──────────────────────────┐
+                  │  loct CLI / loctree core  │
+                  │  AST extraction, snapshot │
+                  │  graph, dead-code calc    │
+                  └──────────────────────────┘
+                              │
+                              ▼
+                       .loctree/snapshot.json
 ```
 
-## Components
+## Layer 1 — MCP (canonical 9 tools)
 
-### 1. Hook Registration (`hooks/hooks.json`)
+**Wired in:** `.mcp.json` declares `loctree-mcp` as a stdio MCP server. The agent
+calls each tool by name with structured params; output is structured JSON.
 
-Defines which tools trigger which hooks:
+| Tool | Purpose |
+|------|---------|
+| `context(project)` | Full Agent Context Pack with six cards: core, structural, runtime, memory-trail, verification-gates, risk-register |
+| `repo-view(project)` | Flat overview — files, LOC, languages, top hubs, health |
+| `slice(file)` | File + dependencies + consumers + exports |
+| `find(name)` | Symbol search with 5 modes: `symbols`, `who-imports`, `where-symbol`, `tagmap`, `crowd` |
+| `impact(file)` | Direct + transitive consumers (blast radius) |
+| `focus(directory)` | Module deep-dive — files, internal edges, external deps + consumers |
+| `tree(project)` | Directory structure with LOC counts |
+| `follow(scope)` | Pursue signals: `dead`, `cycles`, `twins`, `hotspots`, `trace`, `commands`, `events`, `pipelines`, `all` |
+| `prism(task=[a, b, …])` | Score conceptual smear (0..15) across task framings → abort / memo / pass / doctrine for `vc-polarize` |
 
-```json
-{
-  "hooks": [
-    {
-      "event": "PostToolUse",
-      "matcher": { "tool_name": "Grep" },
-      "command": "bash ~/.claude/hooks/loct-grep-augment.sh"
-    },
-    {
-      "event": "PostToolUse",
-      "matcher": { "tool_name": "Bash" },
-      "command": "bash ~/.claude/hooks/loct-grep-augment.sh --bash-filter"
-    },
-    {
-      "event": "PostToolUse",
-      "matcher": { "tool_name": "Read" },
-      "command": "bash ~/.claude/hooks/loct-read-context.sh"
-    },
-    {
-      "event": "PostToolUse",
-      "matcher": { "tool_name": "Edit" },
-      "command": "bash ~/.claude/hooks/loct-edit-warning.sh"
-    }
-  ]
-}
+## Layer 2 — LSP (live tree-sitter, JS/TS/TSX)
+
+**Wired in:** `.mcp.json` declares `loctree-lsp` as a stdio server with an
+`extensionToLanguage` map. Custom requests bypass `didOpen` ceremony and read
+straight from snapshot, with live unsaved-buffer awareness for editor sessions.
+
+Capability surface (advertised on `initialize`):
+
+```
+loctree/contextAtlas    loctree/openAtlasCard   loctree/refresh
+loctree/scanProgress    loctree/workspaces      loctree/documentChanged
+loctree/find            loctree/slice           loctree/impact
+loctree/follow          loctree/health          loctree/diff
+loctree/semantic        loctree/aicx            loctree/astQuery
+loctree/symbolChanged
 ```
 
-### 2. Hook Scripts
+`extensionToLanguage` is parsed by Codex hosts and silently ignored by Claude Code
+today (forward-compatible scaffolding).
 
-#### `loct-grep-augment.sh` (v14)
+## Layer 3 — Hooks (automatic)
 
-**Purpose**: Augment Grep and Bash searches with semantic context.
+**Wired in:** `hooks/hooks.json` registers five hooks. All hooks fail open
+(skip silently when `loct` / `jq` missing or repo lacks `.loctree/`).
 
-**Flow**:
-1. Receive JSON input from Claude Code via stdin
-2. Parse `tool_input.pattern` or `tool_input.command`
-3. Detect pattern type (PascalCase, camelCase, snake_case, etc.)
-4. Transform to appropriate loctree command
-5. Execute loctree and capture output
-6. Format as JSON and return via stdout
+### SessionStart — `loct-context-card.sh`
 
-**Pattern Detection**:
-```bash
-# PascalCase → loct find
-if printf '%s' "$PATTERN" | grep -qE '^[A-Z][a-zA-Z0-9]{2,}$'; then
-  augment_symbol "$PATTERN"
-fi
+Emits a `loct context` Agent Context Pack at session startup / `/clear` / `/compact`.
 
-# camelCase → loct find
-if printf '%s' "$PATTERN" | grep -qE '^[a-z]+[A-Z][a-zA-Z0-9]*$'; then
-  augment_symbol "$PATTERN"
-fi
+- Cached at `$TMPDIR/claude-loct-card-<scope-hash>` with 30-min TTL
+- Scope hash = `sha256(cwd_abs + git_HEAD + dirty_signature)` — branch switches, rebases, and local edits all bust the cache
+- `loct context --no-scan` to avoid blocking startup on a missing snapshot
+- 10-second hard budget; emits nothing if it times out
 
-# snake_case → loct find
-if printf '%s' "$PATTERN" | grep -qE '^[a-z][a-z0-9]*_[a-z_0-9]+$'; then
-  augment_symbol "$PATTERN"
-fi
+### PostToolUse:Grep|Bash — `loct-grep-augment.sh`
 
-# Health keywords → loct health
-if printf '%s' "$PATTERN" | grep -qiE 'dead|unused|orphan'; then
-  augment_health
-fi
-```
+Augments grep / `rg` searches with semantic symbol context via a 9-strategy router:
 
-#### `loct-read-context.sh` (v1)
+| Pattern type | Detection | Augmentation |
+|---|---|---|
+| PascalCase | `^[A-Z][a-zA-Z0-9]{2,}$` | `loct find` |
+| camelCase | `^[a-z]+[A-Z][a-zA-Z0-9]*$` | `loct find` |
+| snake_case | `^[a-z][a-z0-9]*_[a-z_0-9]+$` | `loct find` |
+| File path | `*.ts`, `*.rs`, etc. | `loct slice` + `loct impact` |
+| Directory | `src/*/` | `loct focus` |
+| Multi-term | `A.*B` or `A\|B` | `loct find "A\|B"` |
+| Health keywords | `dead`, `unused`, `cycle` | `loct health` |
+| Bash filter | Bash command contains `rg`/`grep` | extract pattern, recurse |
+| Heavy regex | 3+ nested groups, lookaheads | skip |
 
-**Purpose**: Add file structure and impact analysis when reading source files.
+Output is capped at 32 KB to prevent context overflow.
 
-**Flow**:
-1. Extract file path from `tool_input.file_path`
-2. Run `loct slice <file>` for dependencies
-3. Run `loct impact <file>` for consumers
-4. Combine and return as additionalContext
+### PostToolUse:Read — `loct-read-context.sh`
 
-#### `loct-edit-warning.sh` (v2)
+When Claude reads a source file, hook runs `loct slice <file>` + `loct impact <file>` and injects the result as `additionalContext`.
 
-**Purpose**: Warn about editing critical/high-impact files.
+### PostToolUse:Edit|Write|MultiEdit — `loct-edit-warning.sh`
 
-**Flow**:
-1. Extract file path from `tool_input.file_path`
-2. Run `loct impact <file>` to count consumers
-3. If >10 consumers, add warning to context
+After every Edit, hook runs `loct impact <file>` and emits a hub-warning if direct consumers ≥ 10 (configurable via `CRITICAL_THRESHOLD`).
 
-### 3. Loctree CLI
+### PreToolUse:Bash — `loct-smart-suggest.sh`
 
-The `loct` command-line tool provides the semantic analysis:
+Hint-only; emits a `loct find` suggestion on stderr when the Bash command looks like a symbol query. Complementary to `loct-grep-augment.sh` (PostToolUse), not a replacement. Disable independently if too noisy.
 
-| Command | Purpose |
-|---------|---------|
-| `loct find <symbol>` | Search for symbol definitions |
-| `loct slice <file>` | File structure with dependencies |
-| `loct impact <file>` | What depends on this file |
-| `loct health` | Dead code, cycles, duplicates |
-| `loct scan` | Create/update snapshot |
-
-### 4. Snapshot (`.loctree/`)
+## Snapshot (`.loctree/`)
 
 Loctree creates a snapshot of your codebase for fast queries:
 
 ```
 .loctree/
-├── snapshot.json      # Main index (symbols, imports, exports)
-├── files.json         # File metadata
-└── graph.json         # Dependency graph
+├── snapshot.json           # Symbol index + import graph
+├── context-atlas/          # Materialized Agent Context Pack
+│   ├── 00-core-map.md
+│   ├── 01-structural.md
+│   ├── 02-runtime.md
+│   ├── 03-memory-trail.md
+│   ├── 04-verification-gates.md
+│   ├── 05-risk-register.md
+│   └── manifest.md
+└── …
 ```
 
-**Auto-caching**: First query scans the codebase (~15s) and creates the snapshot. Subsequent queries use the cache (~0.3s).
+**Auto-caching**: first call scans the codebase (~15 s on a medium repo) and writes the snapshot. Subsequent calls use the cache (~0.3 s).
 
-## Data Flow
+## Hook contract
 
-### Hook Input (from Claude Code)
+### Input (from Claude Code)
 
 ```json
 {
   "hook_event_name": "PostToolUse",
   "tool_name": "Grep",
-  "tool_input": {
-    "pattern": "useAuth",
-    "path": "src/"
-  },
-  "tool_response": {
-    "numFiles": 5,
-    "filenames": ["src/hooks/useAuth.ts", ...]
-  },
+  "tool_input": { "pattern": "useAuth", "path": "src/" },
+  "tool_response": { "numFiles": 5 },
   "session_cwd": "/Users/you/myproject"
 }
 ```
 
-### Hook Output (to Claude Code)
+### Output (to Claude Code)
 
 ```json
 {
@@ -225,17 +177,18 @@ Loctree creates a snapshot of your codebase for fast queries:
 
 ## Logging
 
-All hook activity is logged to `~/.claude/logs/loct-hook.log`:
+All hook activity is logged to `~/.claude/logs/loct-hook.log` (override with
+`LOCT_HOOK_LOG_FILE`):
 
 ```
 ==== CLAUDE: Grep ====
-time:    2026-01-16 10:30:45
+time:    2026-05-18 10:30:45
 pattern: useAuth
 path:    src/
 result:  5 files
 
 ---- LOCT CALL ----
-time: 2026-01-16 10:30:45
+time: 2026-05-18 10:30:45
 ms:   287
 cmd:  loct find useAuth
 output:
@@ -245,15 +198,19 @@ output:
 
 ## Performance
 
-| Operation | Cold (no snapshot) | Warm (with snapshot) |
-|-----------|-------------------|---------------------|
-| `loct find` | ~15s | ~0.3s |
-| `loct slice` | ~15s | ~0.2s |
-| `loct impact` | ~15s | ~0.2s |
-| `loct health` | ~20s | ~0.5s |
+| Operation | Cold (no snapshot) | Warm (cached) |
+|-----------|-------------------|---------------|
+| `loct find` | ~15 s | ~0.3 s |
+| `loct slice` | ~15 s | ~0.2 s |
+| `loct impact` | ~15 s | ~0.2 s |
+| `loct health` | ~20 s | ~0.5 s |
+| `loct context` | ~20 s | ~0.5 s |
+| `loct prism` | ~25 s | ~0.6 s |
 
-The snapshot is automatically created on first query and reused for subsequent queries.
+The snapshot is automatically created on first query and reused for subsequent
+queries until the underlying tree changes (git HEAD or worktree dirty signature
+shift).
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.` with AI Agents by VetCoders (c)2024-2026 LibraxisAI

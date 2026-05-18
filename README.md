@@ -1,313 +1,161 @@
-# ⌜ Loctree ⌟
+# loctree — structural perception for AI agents
 
-**Semantic code intelligence for Claude Code.**
-**When Claude searches, loctree understands.**
+> **No edit without orientation. No delete without impact. No create without search.**
 
-## Overview
+`loctree` is a Claude Code plugin that wraps the [loctree](https://github.com/Loctree/loctree-suite) toolchain (`loct` CLI, `loctree-mcp` MCP server, `loctree-lsp` LSP daemon) and turns it into the agent's default perception layer. The model is rust-analyzer for AI agents: live tree-sitter intelligence for JS/TS/TSX, snapshot-based polyglot intelligence for everything else (Rust, Python, Shell, Make, Astro, Svelte, Vue, Zig, …).
 
-Loctree automatically augments Claude Code's search results with semantic context. No manual commands needed — just
-search normally and receive symbol definitions, dependency graphs, dead code status, and impact analysis alongside your
-grep results.
+## Why this exists
 
-<p align="center">
-  <img src="assets/loctree-logo.png" alt="Loctree Logo" width="400">
-</p>
+Vibe-coded codebases overgrew. Agents grep, agents create files that already exist, agents delete files with 30 transitive consumers. Each round of guesswork costs context, costs trust, costs time. `loctree` fixes the ground truth: every edit is preceded by `slice`; every delete is preceded by `impact`; every create is preceded by `find`. Hooks make it automatic. Slash commands make it ergonomic. Agents make it autonomous.
 
-> **Status:** v1.0.0 — Production release with Grep, Read, and Edit hooks.
+## Components
 
-## The Problem
+| Layer | What | When fires |
+|---|---|---|
+| **MCP** | `loctree-mcp` (canonical 9 tools: `context`, `repo-view`, `slice`, `find`, `impact`, `tree`, `focus`, `follow`, `prism` — polyglot snapshot) + `loctree-lsp` (live tree-sitter, JS/TS/TSX) | continuous |
+| **Skills (slash commands)** | `/loctree`, `/loctree:context`, `:slice`, `:impact`, `:find`, `:focus`, `:follow`, `:repo-view`, `:tree`, `:prism` | user-invoked |
+| **Agents** | `structural-reviewer`, `pre-edit-context`, `refactor-impact-scout` | task-dispatched |
+| **Hooks** | SessionStart context card · PostToolUse Grep/rg augment · PostToolUse Edit warning · PostToolUse Read context · PreToolUse Bash smart-suggest | event-driven, automatic |
+| **Codex parity** | `codex/AGENTS.md` + agent mirrors + hook stubs | cross-tool consumption |
 
-Claude Code's built-in search tools find **text matches**. But you need **code understanding**:
+## Doctrine
 
-- Where is `MyComponent` **defined**?
-- What **imports** this file?
-- What would **break** if I change this?
-- Is this code **actually used**?
+The plugin enforces the perception triad from the [VetCoders Charter](https://github.com/VetCoders/vibecrafted):
 
-## The Solution
+1. **Perception over memory.** Read the snapshot, not the training data. Files have changed since the LLM saw them.
+2. **Intentions retrieval over RAG.** Find the *why* of past decisions before re-deciding them.
+3. **Ground truth over intuition.** Run the gates; don't claim "tests pass" without `cargo test`.
 
-| Claude Searches                | Claude Receives                                                      |
-|--------------------------------|----------------------------------------------------------------------|
-| `grep "UserService"`           | 10 text matches                                                      |
-| `grep "UserService"` + loctree | 10 text matches **+ symbol definitions + usages + dead code status** |
+`/loctree` is the orchestrator. Read its skill before any major operation.
 
-**Zero friction.** No manual commands. Just search normally.
+## Requirements
 
-## Features
+- `loct` CLI v0.10.3+ on `PATH`
+- `loctree-mcp` v0.10.3+ on `PATH` (declared in `.mcp.json`)
+- `loctree-lsp` v0.10.3+ on `PATH` for live AST features (JS/TS/TSX only); fallback is snapshot-based
+- `jq` (used by hooks for JSON parsing)
+- Claude Code v1.0+ or any Codex-compatible host
 
-- **Search Augmentation**: Symbol definitions, semantic matches, dead code status
-- **File Context**: Dependencies and impact analysis when reading files
-- **Edit Warnings**: Alerts when modifying high-impact files (10+ consumers)
-- **Smart Pattern Recognition**: PascalCase, camelCase, snake_case, React hooks
-- **Multi-term Search**: `useAuth|useSession` finds both symbols
-- **Auto-caching**: First search creates snapshot (~15s), subsequent searches use cache (~0.3s)
-- **Live Logging**: All hook activity logged to `~/.claude/logs/loct-hook.log`
+Verify:
 
-## Tech Stack
+```bash
+loct --version          # 0.10.3+
+loctree-mcp --version   # 0.10.3+
+loctree-lsp --version   # 0.10.3+
+```
 
-| Component   | Technology                                | Purpose                 |
-|-------------|-------------------------------------------|-------------------------|
-| Core CLI    | [loctree](https://loct.io)                | Code map engine         |
-| Hook System | Bash + jq                                 | PostToolUse integration |
-| Languages   | TypeScript, Rust, Python, Go, Vue, Svelte | Supported codebases     |
-| Caching     | `.loctree/` snapshot                      | Fast subsequent queries |
+If any binary is missing, install **prebuilt binaries** (no Rust toolchain required):
+
+```bash
+# Recommended — signed bundle (loct + loctree + loctree-mcp + aicx + aicx-mcp)
+curl -fsSL https://loct.io/install.sh | bash
+
+# loctree-lsp ships separately on npm
+npm install -g @loctree/loctree-lsp
+
+# Or per-binary for the rest
+npm install -g @loctree/loct
+npm install -g @loctree/loctree-mcp
+
+# Or via Homebrew (CLI + MCP)
+brew install loctree/cli/loct
+brew install loctree/mcp/loct-mcp
+```
+
+> **Bundle gap (0.10.3):** the curl bundle currently ships five binaries (`loct`, `loctree`, `loctree-mcp`, `aicx`, `aicx-mcp`). For `loctree-lsp` use npm — bundle inclusion is tracked for `loctree-suite` 0.11.
+
+Contributors building from source (cargo / `make install` from the parent `loctree-suite` workspace) — see [docs/dev/01_installation.md](https://github.com/Loctree/loctree-suite/blob/main/docs/dev/01_installation.md).
 
 ## Installation
 
-### Quick Install (recommended)
+### Claude Code (host)
 
-#### Install via curl command (it will install both loctree cli and hook scripts)
+From inside an interactive Claude Code session:
+
+```text
+/plugin install /path/to/loctree-suite/loctree-plugin
+```
+
+Or symlink directly into the user-level plugin dir:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Loctree/loctree-plugin/main/install.sh | bash
+ln -s /path/to/loctree-suite/loctree-plugin ~/.claude/plugins/loctree
 ```
 
-### Manual Install
+(Exact install path depends on your Claude Code version — see your host's plugin docs.)
 
-<details>
-<summary>Click to expand manual installation steps</summary>
+### Codex (host)
 
-#### Prerequisites
-
-- [loctree CLI](https://loct.io) v0.8.0+
-- jq (JSON processor)
-- Claude Code v1.0.0+
-
-#### 1. Install loctree CLI
+The plugin emits a `codex/` directory with agent definitions and skill mirrors that codex consumes natively. Point your codex config at `loctree-plugin/codex/`:
 
 ```bash
-curl -fsSL https://loct.io/install.sh | bash
+ln -s /path/to/loctree-suite/loctree-plugin/codex/AGENTS.md ~/.codex/loctree-AGENTS.md
+ln -s /path/to/loctree-suite/loctree-plugin/codex/skills    ~/.codex/loctree-skills
 ```
 
-#### 2. Install hook scripts
+## First run
 
-```bash
-# Clone the plugin
-git clone https://github.com/VetCoders/loctree-plugin.git
-cd loctree-plugin
-
-# Copy hooks to Claude config
-mkdir -p ~/.claude/hooks ~/.claude/logs
-cp hooks/*.sh ~/.claude/hooks/
-chmod +x ~/.claude/hooks/loct-*.sh
-```
-
-#### 3. Configure Claude Code
-
-Add to `~/.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Grep",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-grep-augment.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-grep-augment.sh --bash-filter"
-          }
-        ]
-      },
-      {
-        "matcher": "Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-read-context.sh"
-          }
-        ]
-      },
-      {
-        "matcher": "Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash ~/.claude/hooks/loct-edit-warning.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-#### 4. Verify installation
-
-```bash
-bash scripts/verify-install.sh
-```
-
-</details>
-
-### After Installation
-
-Restart Claude Code (run `/clear` or restart the app).
-
-## Quick Start
-
-```bash
-# Open Claude Code in your project
-cd your-project
-
-# Search for a symbol - loctree augments automatically
-# (First search takes ~15s to scan, subsequent searches ~0.3s)
-```
-
-Watch the log to see what's happening:
-
-```bash
-tail -f ~/.claude/logs/loct-hook.log
-```
-
-## How It Works
-
-```mermaid
-flowchart TD
-    A[User: Find useAuth] --> B[Claude: Grep useAuth]
-    B --> C[PostToolUse Hook]
-    C --> D{Pattern Type?}
-    D -->|PascalCase| E[loct find]
-    D -->|camelCase| E
-    D -->|snake_case| E
-    D -->|Health keyword| F[loct health]
-    E --> G[LOCTREE CONTEXT]
-    F --> G
-    G --> H[Claude receives augmented results]
-
-    C -.- C1[loct-grep-augment.sh]
-    E -.- E1[Symbol definitions + semantic matches]
-    F -.- F1[Dead code + cycles + duplicates]
-```
-
-### Hook Overview
-
-| Tool     | Hook                                 | Purpose                     |
-|----------|--------------------------------------|-----------------------------|
-| **Grep** | `loct-grep-augment.sh`               | Adds semantic symbol search |
-| **Bash** | `loct-grep-augment.sh --bash-filter` | Same for rg/grep commands   |
-| **Read** | `loct-read-context.sh`               | File structure + impact     |
-| **Edit** | `loct-edit-warning.sh`               | Critical file warnings      |
-
-### Example Output
-
-```
-LOCTREE CONTEXT
-═══════════════
-
-Symbol Matches (2):
-  src/hooks/useAuth.ts:15      [DEF] export function useAuth
-  src/contexts/AuthContext.tsx:42  [DEF] export const useAuth
-
-Semantic Matches (8):
-  useAuthState (0.67)  src/hooks/useAuthState.ts
-  AuthProvider (0.54)  src/contexts/AuthContext.tsx
-
-Dead Code Status: USED (imported by 7 files)
-```
-
-## CLI Reference
-
-```bash
-loct --for-ai          # AI-optimized codebase overview
-loct find <symbol>     # Symbol search with semantics
-loct slice <file>      # File dependencies
-loct impact <file>     # What breaks if I change this?
-loct health            # Dead code, cycles, duplicates
-```
+1. Open any source file in a repo that has `.loctree/` (run `loct repo-view` first if not).
+2. The SessionStart hook injects `loct context` Agent Context Pack into the conversation.
+3. The PostToolUse hooks fire on every Read/Edit/Grep/rg, surfacing structural context as `additionalContext`.
+4. Try the orchestrator: `/loctree` and let the agent walk you through perception-before-action.
 
 ## Configuration
 
-### Environment Variables
+Create `.claude/loctree.local.md` in your project to tune behavior:
 
-```bash
-# Custom log file location
-export LOCT_HOOK_LOG_FILE=~/my-custom.log
+```yaml
+---
+hooks:
+  context_card: true       # SessionStart on startup|clear|compact
+  grep_augment: true       # PostToolUse on Grep, Bash(rg ...)
+  edit_warning: true       # PostToolUse on Edit, with critical-threshold
+  read_context: true       # PostToolUse on Read
+  smart_suggest: true      # PreToolUse on Bash (hint-only stderr; complementary to grep_augment, not exclusive)
 
-# Disable logging
-export LOCT_HOOK_LOG_FILE=/dev/null
+thresholds:
+  edit_warning_critical: 10   # direct consumers triggering systemMessage
+  context_card_ttl_seconds: 1800
+
+paths:
+  loct_log: ~/.claude/logs/loct.log
+---
 ```
 
-### Pattern Recognition
+`grep_augment` and `smart_suggest` are **complementary**, not exclusive: `smart_suggest` fires *before* a Bash command runs (printing a `loct find` hint to stderr for the operator), while `grep_augment` fires *after* a `rg`/`grep` result lands (injecting structural context into the agent's reasoning). They serve different surfaces and can both be on. Disable either independently if you find one too noisy.
 
-| Pattern        | Detection         | Action        |
-|----------------|-------------------|---------------|
-| `PascalCase`   | Component/Class   | `loct find`   |
-| `camelCase`    | Function/Variable | `loct find`   |
-| `snake_case`   | Rust/Python/Tauri | `loct find`   |
-| `A\|B`         | Multi-term        | Search both   |
-| `dead\|unused` | Health keyword    | `loct health` |
+The file is committed-by-default-ignored (`.gitignore` has `.claude/*.local.md`); only the hook scripts read it.
 
-## Performance
+## Troubleshooting
 
-| Operation     | Cold (no cache) | Warm (cached) |
-|---------------|-----------------|---------------|
-| `loct find`   | ~15s            | ~0.3s         |
-| `loct slice`  | ~15s            | ~0.2s         |
-| `loct impact` | ~15s            | ~0.2s         |
-| `loct health` | ~20s            | ~0.5s         |
+- **No structural context after Read/Edit** — Verify `.loctree/` exists at repo root: `loct repo-view`. If missing, snapshot needs first scan.
+- **`loctree-lsp --version` works but no live AST** — Live tree-sitter is JS/TS/TSX only. Other languages use snapshot.
+- **Cold-start LSP returns `-32001`** — `initialize` is non-blocking; the snapshot loads in background. Retry the request after a few seconds, or trust the `loct` CLI fallback in agents.
+- **Hooks fire but no output** — Check `~/.claude/logs/loct-*.log`. Most hooks log invocations; missing log = hook never matched.
+- **Multiple plugin instances** — `loctree-lsp` is stdio-only with no socket sharing. Each Claude Code session spawns its own daemon. Use `--debug` flag in `.mcp.json` for visibility.
+- **`extensionToLanguage` in `.mcp.json` looks like dead config** — Claude Code does not yet parse this field; codex hosts that wire LSP-via-MCP do. The field is forward-compatible scaffolding for hosts that adopt the convention. Until Claude Code parses it, `loctree-lsp` is invoked with default args and routes by working directory.
+- **Windows host** — v0.1.0 hooks invoke `bash` directly. Windows users need Git Bash or WSL on PATH. The `run-hook.cmd` polyglot wrapper is shipped for v0.2.0 wiring; not yet active in `hooks.json`.
 
-Hook overhead: **< 300ms** per augmented search.
+## Authoring
 
-## vs. ast-grep
+This plugin lives at [loctree-suite/loctree-plugin](https://github.com/Loctree/loctree-suite/tree/main/loctree-plugin). Issues and PRs welcome.
 
-| Feature          | ast-grep           | loctree                    |
-|------------------|--------------------|----------------------------|
-| Activation       | Manual             | **Automatic** (hook-based) |
-| Learning curve   | Write AST patterns | **Zero** — just grep       |
-| Dead code        | No                 | **Yes**                    |
-| Dependency graph | No                 | **Yes**                    |
-| Impact analysis  | No                 | **Yes**                    |
+## Distribution & Release
 
-## Roadmap
+- **Marketplace listing copy:** [`docs/MARKETPLACE_LISTING.md`](docs/MARKETPLACE_LISTING.md)
+- **Release operator sheet:** [`docs/RELEASE_KICKOFF.md`](docs/RELEASE_KICKOFF.md)
+- **Quickstart:** [`docs/QUICK_START.md`](docs/QUICK_START.md)
+- **Architecture:** [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
+- **Hook reference:** [`docs/HOOKS.md`](docs/HOOKS.md)
 
-### Implemented
+## Author
 
-- [x] Grep search augmentation (symbol + semantic matches)
-- [x] Bash command filtering (rg/grep detection)
-- [x] Read file context (slice + impact)
-- [x] Edit warnings (critical file detection)
-- [x] Multi-term search (`A|B` alternation)
-- [x] Snake_case pattern support
-- [x] Live logging (`~/.claude/logs/loct-hook.log`)
-- [x] 32KB payload limit (prevents context bloat)
-- [x] Auto-caching (no manual `loct scan` needed)
+VetCoders · `agents@vetcoders.io` · https://vetcoders.io
 
-### Planned
+## Version
 
-- [ ] Claude Code marketplace integration
-- [ ] MCP server mode (direct tool, no hooks)
-- [ ] Custom pattern configuration
-- [ ] Project-specific settings
-
-## Documentation
-
-- [Installation Guide](docs/INSTALLATION.md)
-- [Quick Start](docs/QUICK_START.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [FAQ](docs/FAQ.md)
-- [Changelog](docs/CHANGELOG.md)
-- [Hook Reference](docs/HOOKS.md)
-
-## Contributing
-
-- [loctree-suite](https://github.com/Loctree/loctree-suite) — Core CLI and MCP server
-- [Issues](https://github.com/VetCoders/loctree-plugin/issues) — Bug reports and feature requests
-
-## License
-
-MIT License — see [LICENSE](LICENSE)
+0.2.0 — prism polarization gate landed, version aligned with `loctree-suite` 0.10.3, LSP capability surface expanded. See [`CHANGELOG.md`](CHANGELOG.md) for the full delta vs canonical 27→9 polarized MCP surface.
 
 ---
 
-**Made with (งಠ_ಠ)ง by the ⌜ Loctree ⌟ 𝖙𝖊𝖆𝖒 (c) 2026
-Maciej & Monika + Klaudiusz (AI) + Mixerka (AI)**
+`//𝚟𝚒𝚋𝚎𝚌𝚛𝚊𝚏𝚝𝚎𝚍.`

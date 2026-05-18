@@ -2,8 +2,8 @@
   "plugins": [
     {
       "name": "loctree",
-      "description": "Automatic codebase intelligence. When Claude searches, loctree adds semantic context: symbol definitions, dependency graphs, impact analysis.",
-      "version": "1.0.0",
+      "description": "Structural perception for AI agents — rust-analyzer for the model. Slice before edit, impact before delete, find before create, prism before vc-polarize. Bundles loctree-mcp (canonical 9 tools, polyglot snapshot) and loctree-lsp (live tree-sitter, JS/TS/TSX) with five PostToolUse/SessionStart hooks and first-class Codex parity.",
+      "version": "0.10.3",
       "source": ".",
       "category": "code-analysis",
       "tags": [
@@ -13,7 +13,14 @@
         "dead-code",
         "auto-augment",
         "search",
-        "semantic"
+        "semantic",
+        "mcp",
+        "lsp",
+        "tree-sitter",
+        "prism",
+        "vc-polarize",
+        "perception",
+        "vibecrafted"
       ],
       "featured": true
     }
