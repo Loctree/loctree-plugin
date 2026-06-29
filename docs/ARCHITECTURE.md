@@ -256,4 +256,4 @@ The snapshot is automatically created on first query and reused for subsequent q
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

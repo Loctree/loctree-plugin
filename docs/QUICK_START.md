@@ -176,4 +176,4 @@ The hook recognizes various patterns:
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

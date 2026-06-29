@@ -227,4 +227,4 @@ Remove the PostToolUse section from `~/.claude/settings.json` to disable all loc
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

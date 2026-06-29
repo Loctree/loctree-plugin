@@ -244,4 +244,4 @@ This informational message appears only on the first search. Loctree automatical
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

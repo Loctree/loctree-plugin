@@ -94,4 +94,4 @@ Hooks receive JSON on stdin and must output JSON to stdout:
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

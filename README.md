@@ -309,5 +309,4 @@ MIT License — see [LICENSE](LICENSE)
 
 ---
 
-**Made with (งಠ_ಠ)ง by the ⌜ Loctree ⌟ 𝖙𝖊𝖆𝖒 (c) 2026
-Maciej & Monika + Klaudiusz (AI) + Mixerka (AI)**
+**Made with (งಠ_ಠ)ง by the ⌜ Loctree ⌟ 𝖙𝖊𝖆𝖒 (c) 2026 Vetcoders**
