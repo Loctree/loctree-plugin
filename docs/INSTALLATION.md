@@ -44,7 +44,7 @@ cargo install --path crates/loctree
 
 ```bash
 which loct
-# Expected: /Users/yourname/.cargo/bin/loct
+# Expected: ~/.cargo/bin/loct
 
 # If not found, add to your shell profile:
 echo 'export PATH="$HOME/.cargo/bin:$PATH"' >> ~/.zshrc
