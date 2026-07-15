@@ -1,0 +1,19 @@
+{
+  "name": "loctree-first",
+  "version": "0.1.0",
+  "description": "Scoped Loctree-first guard for repository mapping in Codex.",
+  "author": {
+    "name": "VetCoders"
+  },
+  "interface": {
+    "displayName": "Loctree First",
+    "shortDescription": "Route working-repo mapping through Loctree.",
+    "longDescription": "Blocks standalone grep and rg mapping of the active repository while allowing pipe filters, stores, configs, transcripts, and searches in other repositories.",
+    "developerName": "VetCoders",
+    "category": "Productivity",
+    "capabilities": [
+      "Hooks"
+    ],
+    "defaultPrompt": "Use Loctree before mapping the active repository."
+  }
+}
