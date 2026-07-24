@@ -15,6 +15,11 @@ grep results.
 
 > **Status:** v1.0.0 — Production release with Grep, Read, and Edit hooks.
 
+> **Source of truth:** This repository is the **published mirror** of the canonical
+> plugin, which is developed in-suite at
+> [`loctree-suite/loctree-plugin/`](https://github.com/Loctree/loctree-suite/tree/main/loctree-plugin).
+> Contribute there; releases are published here by the operator.
+
 ## The Problem
 
 Claude Code's built-in search tools find **text matches**. But you need **code understanding**:
