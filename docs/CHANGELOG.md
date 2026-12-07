@@ -58,4 +58,4 @@ All notable changes to the Loctree Plugin for Claude Code.
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*

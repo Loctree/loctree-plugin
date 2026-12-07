@@ -88,7 +88,7 @@ curl -fsSL https://loct.io/install.sh | bash
 
 ```bash
 # Clone the plugin
-git clone https://github.com/VetCoders/loctree-plugin.git
+git clone https://github.com/Loctree/loctree-plugin.git
 cd loctree-plugin
 
 # Copy hooks to Claude config
@@ -306,7 +306,7 @@ Hook overhead: **< 300ms** per augmented search.
 ## Contributing
 
 - [loctree-suite](https://github.com/Loctree/loctree-suite) — Core CLI and MCP server
-- [Issues](https://github.com/VetCoders/loctree-plugin/issues) — Bug reports and feature requests
+- [Issues](https://github.com/Loctree/loctree-plugin/issues) — Bug reports and feature requests
 
 ## License
 
@@ -314,5 +314,4 @@ MIT License — see [LICENSE](LICENSE)
 
 ---
 
-**Made with (งಠ_ಠ)ง by the ⌜ Loctree ⌟ 𝖙𝖊𝖆𝖒 (c) 2026
-Maciej & Monika + Klaudiusz (AI) + Mixerka (AI)**
+**Made with (งಠ_ಠ)ง by the ⌜ Loctree ⌟ 𝖙𝖊𝖆𝖒 (c) 2026 Vetcoders**

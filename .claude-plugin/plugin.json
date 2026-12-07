@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "A holographic map of code for AI agents. When Claude searches, loctree adds semantic context: symbol definitions, dependency graphs, impact analysis, and dead code detection.",
   "author": {
-    "name": "VetCoders",
+    "name": "Vetcoders",
     "url": "https://github.com/Loctree"
   },
   "license": "MIT",

@@ -15,7 +15,7 @@ Loctree Plugin is a Claude Code integration that augments search results with se
 
 ```bash
 # Quick install (for users)
-curl -fsSL https://raw.githubusercontent.com/VetCoders/loctree-plugin/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Loctree/loctree-plugin/main/install.sh | bash
 
 # Verify installation works
 bash scripts/verify-install.sh
@@ -94,4 +94,4 @@ Hooks receive JSON on stdin and must output JSON to stdout:
 
 ---
 
-*Created by M&K (c)2026 VetCoders*
+*Created by Vetcoders (c) 2026*
