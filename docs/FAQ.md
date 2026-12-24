@@ -36,7 +36,7 @@ Running `loct scan` manually is optional - it just pre-warms the cache before yo
 - Vue / Svelte
 - CSS / SCSS
 
-See [supported languages](https://loct.io/docs/languages) for the full list.
+See the [Loctree documentation](https://loct.io/docs) for more.
 
 ---
 
