@@ -156,7 +156,7 @@ The hook recognizes various patterns:
 
 ## What's Next?
 
-- **Deep dive into hooks**: Read [HOOKS.md](../HOOKS.md) for configuration options
+- **Deep dive into hooks**: Read [HOOKS.md](HOOKS.md) for configuration options
 - **Architecture overview**: See [ARCHITECTURE.md](./ARCHITECTURE.md) for how it works
 - **Common questions**: Check [FAQ.md](./FAQ.md)
 

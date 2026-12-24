@@ -15,10 +15,9 @@ grep results.
 
 > **Status:** v1.0.0 — Production release with Grep, Read, and Edit hooks.
 
-> **Source of truth:** This repository is the **published mirror** of the canonical
-> plugin, which is developed in-suite at
-> [`loctree-suite/loctree-plugin/`](https://github.com/Loctree/loctree-suite/tree/main/loctree-plugin).
-> Contribute there; releases are published here by the operator.
+> **About this repository:** This is the published copy of the Loctree plugin.
+> Report bugs and request features in this repository's
+> [issues](https://github.com/Loctree/loctree-plugin/issues).
 
 ## The Problem
 
@@ -305,7 +304,7 @@ Hook overhead: **< 300ms** per augmented search.
 
 ## Contributing
 
-- [loctree-suite](https://github.com/Loctree/loctree-suite) — Core CLI and MCP server
+- [Loctree](https://github.com/Loctree/loctree) — Core CLI and MCP server
 - [Issues](https://github.com/Loctree/loctree-plugin/issues) — Bug reports and feature requests
 
 ## License

@@ -124,4 +124,4 @@ Most commands support:
 
 ---
 
-*See full documentation at https://github.com/Loctree/loctree-suite*
+*See full documentation at https://github.com/Loctree/loctree*
